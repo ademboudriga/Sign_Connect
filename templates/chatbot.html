@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Sign Tutor - SignConnect</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #818cf8;
+            --secondary: #10b981;
+            --bg: #0f172a;
+            --glass: rgba(255, 255, 255, 0.05);
+            --glass-border: rgba(255, 255, 255, 0.1);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            font-family: 'Outfit', sans-serif;
+            background: linear-gradient(135deg, #0f172a, #100e2b);
+            color: white;
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .header {
+            padding: 15px 40px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(15, 23, 42, 0.85);
+            backdrop-filter: blur(15px);
+            border-bottom: 2px solid var(--glass-border);
+            z-index: 100;
+        }
+
+        .logo {
+            font-size: 26px;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-decoration: none;
+            letter-spacing: -0.5px;
+        }
+
+        .main-container {
+            flex: 1;
+            display: flex;
+            padding: 25px;
+            gap: 25px;
+            max-width: 1600px;
+            margin: 0 auto;
+            width: 100%;
+            height: calc(100vh - 70px);
+        }
+
+        /* Information Sidebar */
+        .sidebar {
+            width: 320px;
+            background: var(--glass);
+            backdrop-filter: blur(20px);
+            border: 1px solid var(--glass-border);
+            border-radius: 30px;
+            padding: 30px;
+            display: flex;
+            flex-direction: column;
+            gap: 25px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+            overflow-y: auto;
+        }
+
+        .sidebar h2 { 
+            font-size: 14px; 
+            color: var(--primary); 
+            text-transform: uppercase; 
+            letter-spacing: 1.5px;
+            margin-bottom: 5px;
+        }
+        
+        .sidebar p { 
+            font-size: 15px; 
+            color: #94a3b8; 
+            line-height: 1.7; 
+        }
+
+        .lang-selector {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .lang-btn {
+            background: rgba(255,255,255,0.03);
+            border: 1px solid var(--glass-border);
+            padding: 15px;
+            border-radius: 16px;
+            color: white;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            text-align: left;
+            font-size: 14px;
+            font-weight: 500;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .lang-btn:hover {
+            background: rgba(255,255,255,0.08);
+            border-color: rgba(255,255,255,0.2);
+            transform: translateX(5px);
+        }
+
+        .lang-btn.active {
+            background: linear-gradient(135deg, var(--primary), #6366f1);
+            border-color: var(--primary);
+            box-shadow: 0 10px 20px rgba(129, 140, 248, 0.2);
+        }
+
+        .lang-btn.active::after {
+            content: '✓';
+            font-weight: 700;
+        }
+
+        /* Chat Window */
+        .chat-window {
+            flex: 1;
+            background: var(--glass);
+            backdrop-filter: blur(25px);
+            border: 1px solid var(--glass-border);
+            border-radius: 35px;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 15px 50px rgba(0,0,0,0.4);
+        }
+
+        .messages-container {
+            flex: 1;
+            padding: 40px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+            scrollbar-gutter: stable;
+        }
+
+        /* CUSTOM SLIDER SCROLLBAR */
+        .messages-container::-webkit-scrollbar {
+            width: 8px;
+        }
+        .messages-container::-webkit-scrollbar-track {
+            background: rgba(255,255,255,0.02);
+            margin: 20px 0;
+            border-radius: 10px;
+        }
+        .messages-container::-webkit-scrollbar-thumb {
+            background: linear-gradient(to bottom, var(--primary), var(--secondary));
+            border-radius: 10px;
+            border: 2px solid transparent;
+            background-clip: content-box;
+            transition: background 0.3s;
+        }
+        .messages-container::-webkit-scrollbar-thumb:hover {
+            background: var(--primary);
+            background-clip: content-box;
+        }
+
+        .message {
+            max-width: 85%;
+            padding: 20px 24px;
+            border-radius: 25px;
+            font-size: 16px;
+            line-height: 1.6;
+            position: relative;
+            animation: fadeIn 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .bot-message {
+            align-self: flex-start;
+            background: rgba(255,255,255,0.05);
+            border: 1px solid var(--glass-border);
+            border-bottom-left-radius: 4px;
+        }
+
+        .user-message {
+            align-self: flex-end;
+            background: linear-gradient(135deg, var(--primary), #6366f1);
+            border-bottom-right-radius: 4px;
+            box-shadow: 0 10px 20px rgba(129, 140, 248, 0.3);
+        }
+
+        .sign-card {
+            margin-top: 15px;
+            background: rgba(0,0,0,0.4);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 20px;
+            overflow: hidden;
+            width: fit-content;
+            transition: transform 0.3s;
+        }
+        
+        .sign-card:hover { transform: scale(1.02); }
+
+        .sign-card video, .sign-card img {
+            max-width: 100%;
+            display: block;
+            max-height: 350px;
+            border-radius: 15px;
+            margin: 10px;
+        }
+
+        .sign-card .label {
+            padding: 10px 20px;
+            font-size: 11px;
+            color: #94a3b8;
+            background: rgba(0,0,0,0.6);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            font-weight: 600;
+        }
+
+        .input-area {
+            padding: 25px 40px;
+            background: rgba(15, 23, 42, 0.6);
+            backdrop-filter: blur(10px);
+            border-top: 1px solid var(--glass-border);
+            display: flex;
+            gap: 15px;
+        }
+
+        input {
+            flex: 1;
+            background: rgba(255,255,255,0.05);
+            border: 1px solid var(--glass-border);
+            border-radius: 18px;
+            padding: 16px 25px;
+            color: white;
+            font-family: inherit;
+            outline: none;
+            transition: all 0.3s;
+            font-size: 15px;
+        }
+
+        input:focus { 
+            border-color: var(--primary);
+            background: rgba(255,255,255,0.08);
+            box-shadow: 0 0 20px rgba(129, 140, 248, 0.1);
+        }
+
+        .send-btn {
+            background: var(--primary);
+            border: none;
+            border-radius: 18px;
+            padding: 0 32px;
+            color: white;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .send-btn:hover {
+            transform: scale(1.05) translateY(-2px);
+            box-shadow: 0 10px 25px rgba(129, 140, 248, 0.4);
+        }
+
+        /* Scroll Controls Sidebar */
+        .controls-sidebar {
+            width: 70px;
+            background: var(--glass);
+            backdrop-filter: blur(15px);
+            border: 1px solid var(--glass-border);
+            border-radius: 35px;
+            padding: 25px 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 20px;
+            height: fit-content;
+            align-self: center;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        }
+
+        .scroll-btn {
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.03);
+            border: 1px solid var(--glass-border);
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            font-size: 22px;
+        }
+
+        .scroll-btn:hover {
+            background: var(--primary);
+            transform: translateY(-4px);
+            box-shadow: 0 12px 24px rgba(129, 140, 248, 0.4);
+            border-color: rgba(255,255,255,0.3);
+        }
+
+        .divider { width: 30px; height: 1px; background: var(--glass-border); }
+
+        .thinking {
+            display: inline-flex;
+            gap: 4px;
+            padding: 8px 12px;
+            background: rgba(255,255,255,0.05);
+            border-radius: 12px;
+            margin-bottom: 20px;
+            display: none;
+        }
+        .dot { width: 6px; height: 6px; background: #94a3b8; border-radius: 50%; animation: bounce 1.4s infinite ease-in-out; }
+        .dot:nth-child(2) { animation-delay: 0.2s; }
+        .dot:nth-child(3) { animation-delay: 0.4s; }
+        @keyframes bounce { 0%, 80%, 100% { transform: scale(0); } 40% { transform: scale(1); } }
+
+    </style>
+</head>
+<body>
+    <header class="header">
+        <a href="/" class="logo">SignConnect</a>
+        <div style="font-weight: 500; color: #94a3b8; font-size: 14px;">AI Sign Language Tutor</div>
+    </header>
+
+    <div class="main-container">
+        <aside class="sidebar">
+            <div class="section">
+                <h2>Language</h2>
+                <div class="lang-selector">
+                    <button class="lang-btn active" onclick="setLang('ASL')">ASL (American)</button>
+                    <button class="lang-btn" onclick="setLang('ARSL')">ARSL (Arabic)</button>
+                </div>
+            </div>
+            <div class="section">
+                <h2>Tutor Guidance</h2>
+                <p>Learn sign language by asking me how to sign specific words or letters.</p>
+                <p style="margin-top: 15px; background: rgba(255,255,255,0.03); padding: 15px; border-radius: 15px; border: 1px dashed var(--glass-border);">
+                    Try asking:<br>
+                    <span style="color: var(--primary)">"How do I sign Hello?"</span><br>
+                    <span style="color: var(--primary)">"Show me the word Project"</span>
+                </p>
+            </div>
+        </aside>
+
+        <main class="chat-window">
+            <div class="messages-container" id="chat">
+                <div class="message bot-message">
+                    Hello! I'm your AI Sign Language Tutor. I can help you learn signs visually. What would you like to learn today?
+                </div>
+            </div>
+
+            <div id="typing" class="thinking" style="margin-left: 40px; margin-bottom: 20px;">
+                <div class="dot"></div><div class="dot"></div><div class="dot"></div>
+            </div>
+            
+            <div class="input-area">
+                <input type="text" id="userInput" placeholder="Ask for a sign... (e.g., 'Say Hello')" onkeypress="if(event.key==='Enter') sendMessage()">
+                <button class="send-btn" onclick="sendMessage()">Send</button>
+            </div>
+        </main>
+
+        <div class="controls-sidebar">
+            <button class="scroll-btn" onclick="scrollToTop()" title="Scroll to Top">↑</button>
+            <div class="divider"></div>
+            <button class="scroll-btn" onclick="scrollToBottom()" title="Scroll to Bottom">↓</button>
+        </div>
+    </div>
+
+    <script>
+        let currentLang = 'ASL';
+        const chat = document.getElementById('chat');
+        const userInput = document.getElementById('userInput');
+        const typing = document.getElementById('typing');
+
+        function setLang(lang) {
+            currentLang = lang;
+            document.querySelectorAll('.lang-btn').forEach(btn => {
+                btn.classList.remove('active');
+                if (btn.innerText.includes(lang)) btn.classList.add('active');
+            });
+        }
+
+        async function sendMessage() {
+            const text = userInput.value.trim();
+            if (!text) return;
+
+            addMessage(text, 'user');
+            userInput.value = '';
+            typing.style.display = 'inline-flex';
+            scrollToBottom();
+
+            try {
+                const response = await fetch('/api/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message: text, language: currentLang })
+                });
+                
+                const data = await response.json();
+                typing.style.display = 'none';
+
+                if (data.error) throw new Error(data.error);
+                addBotMessage(data);
+
+            } catch (e) {
+                typing.style.display = 'none';
+                addMessage("I'm sorry, I encountered an error: " + e.message, 'bot');
+            }
+        }
+
+        function addMessage(text, side) {
+            const div = document.createElement('div');
+            div.className = `message ${side}-message`;
+            div.innerText = text;
+            chat.appendChild(div);
+            scrollToBottom();
+        }
+
+        function addBotMessage(data) {
+            const div = document.createElement('div');
+            div.className = 'message bot-message';
+            div.innerText = data.text;
+
+            if (data.signs && data.signs.length > 0) {
+                const signsContainer = document.createElement('div');
+                signsContainer.style.display = 'flex';
+                signsContainer.style.flexWrap = 'wrap';
+                signsContainer.style.gap = '15px';
+                signsContainer.style.marginTop = '20px';
+
+                data.signs.forEach(sign => {
+                    const card = document.createElement('div');
+                    card.className = 'sign-card';
+                    
+                    let mediaHtml = '';
+                    if (sign.type === 'image') {
+                        mediaHtml = `<img src="${sign.url}" alt="${sign.word}">`;
+                    } else {
+                        mediaHtml = `<video src="${sign.url}" autoplay loop muted playsinline></video>`;
+                    }
+
+                    card.innerHTML = `
+                        <div class="label">${sign.word} (${currentLang})</div>
+                        ${mediaHtml}
+                    `;
+                    signsContainer.appendChild(card);
+                });
+                div.appendChild(signsContainer);
+            }
+
+            chat.appendChild(div);
+            scrollToBottom();
+        }
+
+        function scrollToTop() {
+            chat.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function scrollToBottom() {
+            chat.scrollTo({ top: chat.scrollHeight, behavior: 'smooth' });
+        }
+    </script>
+</body>
+</html>

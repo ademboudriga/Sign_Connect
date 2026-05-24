@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Langue des Signes → Texte</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/holistic/holistic.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Outfit', sans-serif;
+            background: linear-gradient(135deg, #0f172a, #1e1b4b);
+            color: white;
+            min-height: 100vh;
+            padding: 40px;
+        }
+        a.back {
+            color: #94a3b8;
+            text-decoration: none;
+            font-weight: 600;
+            transition: all 0.3s;
+        }
+        a.back:hover { color: white; }
+        h1 { font-size: 36px; margin: 20px 0 8px; }
+        p.sub { color: #94a3b8; margin-bottom: 30px; }
+        .camera-box {
+            position: relative;
+            width: 640px;
+            max-width: 100%;
+            aspect-ratio: 4/3;
+            border-radius: 20px;
+            overflow: hidden;
+            border: 1px solid rgba(255,255,255,0.1);
+            background: #000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        #startBtn {
+            position: absolute;
+            z-index: 10;
+            padding: 18px 40px;
+            font-size: 18px;
+            font-family: inherit;
+            font-weight: 600;
+            background: #6366f1;
+            color: white;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 10px 30px rgba(99,102,241,0.4);
+            transition: all 0.3s;
+        }
+        #startBtn:hover { transform: scale(1.05); background: #4f46e5; }
+        #outputCanvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+        #diagLog {
+            position: absolute;
+            bottom: 8px;
+            left: 8px;
+            font-size: 11px;
+            color: #10b981;
+            background: rgba(0,0,0,0.6);
+            padding: 4px 10px;
+            border-radius: 6px;
+            z-index: 20;
+        }
+        .result-box {
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 16px;
+            padding: 20px 24px;
+            margin-top: 20px;
+            max-width: 640px;
+        }
+        .result-box .label { font-size: 12px; text-transform: uppercase; letter-spacing: 2px; opacity: 0.4; margin-bottom: 8px; }
+        .result-box .text { font-size: 24px; font-weight: 600; color: #818cf8; min-height: 28px; }
+    </style>
+</head>
+<body>
+    <a href="/" class="back">← Retour</a>
+    <h1>Langue des Signes → Texte</h1>
+    <p class="sub">Placez-vous devant la caméra et effectuez vos signes.</p>
+
+    <div class="camera-box">
+        <button id="startBtn" onclick="startCamera()">Activer la Caméra</button>
+        <video id="inputVideo" style="display:none;" playsinline></video>
+        <canvas id="outputCanvas" width="640" height="480"></canvas>
+        <div id="diagLog">System: Ready</div>
+    </div>
+
+    <div class="result-box">
+        <div class="label">Traduction</div>
+        <div class="text" id="phraseDisplay">...</div>
+    </div>
+
+    <script>
+        const videoElement = document.getElementById('inputVideo');
+        const canvasElement = document.getElementById('outputCanvas');
+        const canvasCtx = canvasElement.getContext('2d');
+        const phraseDisplay = document.getElementById('phraseDisplay');
+        const diagLog = document.getElementById('diagLog');
+
+        function logDiag(msg, isError) {
+            diagLog.innerText = 'System: ' + msg;
+            diagLog.style.color = isError ? '#ef4444' : '#10b981';
+            if (isError) console.error(msg);
+        }
+
+        let sequence = [], currentPhrase = [], neutralCounter = 0, frameCount = 0, lastPredTime = 0;
+
+        function onResults(results) {
+            try {
+                canvasCtx.save();
+                canvasCtx.clearRect(0, 0, canvasElement.width, canvasElement.height);
+                if (results.image) canvasCtx.drawImage(results.image, 0, 0, canvasElement.width, canvasElement.height);
+
+                if (typeof drawConnectors !== 'undefined') {
+                    if (results.poseLandmarks && typeof POSE_CONNECTIONS !== 'undefined')
+                        drawConnectors(canvasCtx, results.poseLandmarks, POSE_CONNECTIONS, {color: '#6366f1', lineWidth: 2});
+                    if (results.leftHandLandmarks && typeof HAND_CONNECTIONS !== 'undefined')
+                        drawConnectors(canvasCtx, results.leftHandLandmarks, HAND_CONNECTIONS, {color: '#818cf8', lineWidth: 2});
+                    if (results.rightHandLandmarks && typeof HAND_CONNECTIONS !== 'undefined')
+                        drawConnectors(canvasCtx, results.rightHandLandmarks, HAND_CONNECTIONS, {color: '#818cf8', lineWidth: 2});
+                }
+                if (typeof drawLandmarks !== 'undefined') {
+                    if (results.leftHandLandmarks) drawLandmarks(canvasCtx, results.leftHandLandmarks, {color: '#10b981', lineWidth: 1, radius: 2});
+                    if (results.rightHandLandmarks) drawLandmarks(canvasCtx, results.rightHandLandmarks, {color: '#10b981', lineWidth: 1, radius: 2});
+                }
+                canvasCtx.restore();
+
+                const pose = results.poseLandmarks ? results.poseLandmarks.map(l => [l.x, l.y, l.z, (l.visibility||0)]).flat() : new Array(132).fill(0);
+                const lh = results.leftHandLandmarks ? results.leftHandLandmarks.map(l => [l.x, l.y, l.z]).flat() : new Array(63).fill(0);
+                const rh = results.rightHandLandmarks ? results.rightHandLandmarks.map(l => [l.x, l.y, l.z]).flat() : new Array(63).fill(0);
+
+                sequence.push([...pose, ...lh, ...rh]);
+                if (sequence.length > 30) sequence.shift();
+
+                if (sequence.length === 30 && (results.leftHandLandmarks || results.rightHandLandmarks)) {
+                    logDiag('Analyse des signes...');
+                    const now = Date.now();
+                    if (frameCount % 10 === 0 && (now - lastPredTime) > 500) {
+                        lastPredTime = now;
+                        fetch('/predict', {
+                            method: 'POST',
+                            headers: {'Content-Type': 'application/json'},
+                            body: JSON.stringify({sequence: sequence})
+                        })
+                        .then(r => r.json())
+                        .then(data => {
+                            if (data.confidence > 0.7) {
+                                if (!currentPhrase.length || data.action !== currentPhrase[currentPhrase.length-1]) {
+                                    currentPhrase.push(data.action);
+                                    phraseDisplay.innerText = currentPhrase.join(' ').toUpperCase();
+                                    phraseDisplay.style.color = '#10b981';
+                                    setTimeout(() => { phraseDisplay.style.color = '#818cf8'; }, 600);
+                                    neutralCounter = 0;
+                                }
+                            } else { neutralCounter++; }
+                        })
+                        .catch(err => logDiag('API Error: ' + err.message, true));
+                    }
+                } else if (results.leftHandLandmarks || results.rightHandLandmarks) {
+                    logDiag('Collecte...');
+                } else {
+                    logDiag('Aucune main détectée');
+                }
+                frameCount++;
+            } catch (err) {
+                logDiag('Error: ' + err.message, true);
+            }
+        }
+
+        const holistic = new Holistic({locateFile: (file) => 'https://cdn.jsdelivr.net/npm/@mediapipe/holistic/' + file});
+        holistic.setOptions({modelComplexity: 1, smoothLandmarks: true, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5});
+        holistic.onResults(onResults);
+
+        async function startCamera() {
+            logDiag('Démarrage...');
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                logDiag('Utilisez http://localhost:5050', true);
+                alert('Erreur: Utilisez http://localhost:5050 pour la caméra.');
+                return;
+            }
+            document.getElementById('startBtn').style.display = 'none';
+            
+            try {
+                // Release any previous stream
+                if (videoElement.srcObject) {
+                    videoElement.srcObject.getTracks().forEach(t => t.stop());
+                }
+                
+                const stream = await navigator.mediaDevices.getUserMedia({
+                    video: { width: 640, height: 480, facingMode: 'user' }
+                });
+                videoElement.srcObject = stream;
+                videoElement.style.display = 'none';
+                await videoElement.play();
+                logDiag('Caméra active ✓');
+                
+                // Manual frame loop instead of MediaPipe Camera
+                async function processFrame() {
+                    if (videoElement.readyState >= 2) {
+                        try {
+                            await holistic.send({image: videoElement});
+                        } catch(e) {}
+                    }
+                    requestAnimationFrame(processFrame);
+                }
+                processFrame();
+                
+            } catch(e) {
+                logDiag('Échec caméra: ' + e.message, true);
+                document.getElementById('startBtn').style.display = 'block';
+                
+                if (e.name === 'NotReadableError') {
+                    alert('La caméra est utilisée par une autre application.\nFermez les autres onglets ou programmes qui utilisent la caméra, puis réessayez.');
+                }
+            }
+        }
+    </script>
+</body>
+</html>
